@@ -11,7 +11,7 @@ export const STAGES: Stage[] = [
 ];
 export type Property = { id:string; title:string; address:string; commune:string; sector?:string; price:number; bedrooms:number; bathrooms:number; parking:boolean; area?:number; operation_type:'venta'|'arriendo'; property_type:'casa'|'departamento'|'oficina'|'local'|'terreno'; status:'disponible'|'reservada'|'vendida'|'arrendada'; org_id?:string };
 export type Demand = { id:string; client_name:string; commune:string; budget_max:number; bedrooms_min:number; parking_required:boolean; operation_type:'venta'|'arriendo'; property_type?:string; preferred_sector?:string; status?:string; org_id?:string };
-export type Deal = { id:string; title:string; stage:number; price:number; org_id?:string; property_id?:string|null; updated_at?:string; created_at?:string };
+export type Deal = { case_kind?:'venta'|'arriendo'|null;closed_at?:string|null;id:string; title:string; stage:number; price:number; org_id?:string; property_id?:string|null; updated_at?:string; created_at?:string };
 export type Task = { id:string; title:string; deal_id:string; status:'pendiente'|'hecha'; due_at?:string|null; responsible_label?:string|null; blocking:boolean; visibility?:'interno'|'cliente'; org_id?:string };
 export type DealEvent = { id:string; deal_id:string; summary:string; created_at:string; stage:number; visibility:'interno'|'cliente'; org_id?:string };
 export function normalize(value:string):string {return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
@@ -45,3 +45,15 @@ export function priorities(deals:Deal[],tasks:Task[],today=new Date()){
  return alerts.sort((a,b)=>a.level==='alta'?-1:b.level==='alta'?1:0);
 }
 export const pesos=(value:number)=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(value||0);
+
+const RENT_STAGES:Stage[]=[
+ {id:1,name:'Encargo',explanation:'Definir facultades, renta y condiciones de corretaje.',next:'Formalizar encargo.'},
+ {id:2,name:'Preparación',explanation:'Reunir antecedentes y preparar la ficha.',next:'Autorizar comercialización.'},
+ {id:3,name:'Comercialización',explanation:'Gestionar consultas, visitas y postulaciones.',next:'Revisar postulaciones autorizadas.'},
+ {id:4,name:'Selección',explanation:'El propietario decide según antecedentes pertinentes y autorizados.',next:'Confirmar selección y condiciones.'},
+ {id:5,name:'Contrato',explanation:'Preparar y revisar el contrato de arriendo.',next:'Resolver observaciones jurídicas.'},
+ {id:6,name:'Firma y pagos',explanation:'Formalizar el contrato y registrar pagos según lo pactado.',next:'Coordinar entrega.'},
+ {id:7,name:'Inventario',explanation:'Preparar inventario y documentar estado del inmueble.',next:'Confirmar fecha de entrega.'},
+ {id:8,name:'Entrega',explanation:'Registrar acta, llaves y garantías.',next:'Cerrar expediente con evidencias.'}
+];
+export const dealStages=(deal:Deal)=>deal.case_kind==='arriendo'?RENT_STAGES:STAGES;

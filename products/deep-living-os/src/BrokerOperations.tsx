@@ -1,11 +1,11 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useState,useRef} from 'react';
 import {db,type Workspace} from './backend';
 import {controls,stageNames,gate,prepareDraft,contractKinds,contractLabels,radar,type Kind,type ContractKind,type ControlRecord} from './broker-ops';
 import {pesos} from './core';
 import './broker-ops.css';
 type Version={id:string;kind:ContractKind;version:number;body:string;created_by:string};
 type Review={version_id:string;decision:string;notes:string};
-export default function BrokerOperations({workspace,isDemo,userId}:{workspace:Workspace;isDemo:boolean;userId:string}){
+export default function BrokerOperations({workspace,isDemo,userId,refreshWorkspace}:{workspace:Workspace;isDemo:boolean;userId:string;refreshWorkspace:()=>Promise<void>}){
  const [selected,setSelected]=useState('');
  const deal=workspace.deals.find(d=>d.id===selected)||workspace.deals[0];
  const prop=workspace.properties.find(p=>p.id===deal?.property_id);
@@ -15,17 +15,20 @@ export default function BrokerOperations({workspace,isDemo,userId}:{workspace:Wo
  const [reference,setReference]=useState(''),[reviewNotes,setReviewNotes]=useState(''),[reviewer,setReviewer]=useState(''),[credential,setCredential]=useState('');
  const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false),[canReview,setCanReview]=useState(false);
  const org=workspace.membership?.org_id;
+ const loadSequence=useRef(0);
  async function load(id:string){
   if(!db||isDemo)return;
+  const sequence=++loadSequence.current;
   const [p,c,v,r,u]=await Promise.all([db.from('dl_case_profiles').select('kind').eq('deal_id',id).maybeSingle(),db.from('dl_case_controls').select('*').eq('deal_id',id).order('stage'),db.from('dl_contract_versions').select('*').eq('deal_id',id).order('version',{ascending:false}),db.from('dl_contract_reviews').select('*'),db.from('dl_legal_reviewers').select('user_id').eq('org_id',org!).eq('user_id',userId).maybeSingle()]);
+  if(sequence!==loadSequence.current)return;
   const err=[p,c,v,r,u].find(x=>x.error)?.error;if(err)throw new Error(err.message);
   setProfile(p.data?.kind??null);setRows(c.data??[]);setVersions(v.data??[]);setReviews(r.data??[]);setCanReview(Boolean(u.data));
  }
  useEffect(()=>{let active=true;setRows([]);setVersions([]);setReviews([]);setProfile(null);setBody('');setReference('');setParties('');setConditions('');setReviewNotes('');setNotice('');setLoaded(false);setCanReview(false);setKind(prop?.operation_type??'venta');
  if(deal){if(isDemo)setLoaded(true);else void load(deal.id).then(()=>{if(active)setLoaded(true)}).catch(e=>{if(active)setNotice('No se pudo cargar: '+e.message)});}
- return()=>{active=false};},[deal?.id,org,userId,isDemo]);
+ return()=>{active=false;loadSequence.current++};},[deal?.id,org,userId,isDemo]);
  async function rpc(name:string,args:Record<string,unknown>){if(!db||isDemo)throw new Error('Acción reservada a un backend configurado');const {error}=await db.rpc(name,args);if(error)throw new Error(error.message);}
- async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);setNotice('');try{await fn();if(!isDemo&&deal)await load(deal.id);setNotice(isDemo?'Cambio temporal de demostración.':'Operación confirmada por el servidor.');}catch(e){setNotice(e instanceof Error?e.message:'No se confirmó la operación');}finally{setBusy(false)}}
+ async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);setNotice('');try{await fn();if(!isDemo&&deal){await load(deal.id);await refreshWorkspace();}setNotice(isDemo?'Cambio temporal de demostración.':'Operación confirmada por el servidor.');}catch(e){setNotice(e instanceof Error?e.message:'No se confirmó la operación');}finally{setBusy(false)}}
  const current=gate(deal?.stage??1,rows),latest=versions.find(v=>v.kind===contractKind),review=latest&&reviews.find(r=>r.version_id===latest.id);
  const insights=radar(workspace.demands,workspace.properties);
  return <div className="dl-ops">
@@ -40,6 +43,7 @@ export default function BrokerOperations({workspace,isDemo,userId}:{workspace:Wo
  <div className="dl-ops-stages">{stageNames(profile).map((name,i)=><span key={name} className={i+1===deal.stage?'current':''}>{i+1}. {name}</span>)}</div>
  <label className="field-label">Referencia de evidencia (documento, fecha, responsable)<textarea value={reference} onChange={e=>setReference(e.target.value)} /></label>
  {rows.filter(c=>c.stage<=deal.stage).map(c=><div className="dl-ops-row" key={c.control_key}><div><strong>{c.label}</strong><small>{c.owner_label} · {c.status==='confirmed'?'Confirmado':'Pendiente'}</small>{c.evidence&&<p>{c.evidence}</p>}</div>{c.status==='pending'&&<button className="btn secondary" disabled={busy||reference.trim().length<12||(c.owner_label==='Abogado'&&!canReview&&!isDemo)} onClick={()=>void run(async()=>{if(isDemo)setRows(x=>x.map(a=>a.control_key===c.control_key?{...a,status:'confirmed',evidence:reference,confirmed_by:'demo',confirmed_at:new Date().toISOString()}:a));else await rpc('dl_confirm_control',{p_deal:deal.id,p_key:c.control_key,p_evidence:reference});setReference('');})}>Registrar evidencia</button>}</div>)}
+ {deal.stage===8&&<div>{deal.closed_at?<strong>Cierre registrado.</strong>:<button className="btn primary" disabled={isDemo||busy||!current.ready||reference.trim().length<12||workspace.tasks.some(t=>t.deal_id===deal.id&&t.blocking&&t.status!=='hecha')} onClick={()=>void run(()=>rpc('dl_close_case',{p_deal:deal.id,p_summary:reference}))}>Confirmar cierre con constancia</button>}</div>}
  <p>Los controles de abogado requieren un revisor designado. La evidencia de las partes se registra como constancia, no como firma.</p></>}
  </section>
  <section className="panel dl-ops-section"><h2>Documentos de la operación</h2>{workspace.documents.filter(d=>d.deal_id===deal.id).map(d=><div className="dl-ops-row" key={d.id}><strong>{d.title}</strong><small>{d.verification} · {d.visibility}</small></div>)}<p>Los archivos se incorporan desde Operaciones. Recibido no significa verificado.</p></section>

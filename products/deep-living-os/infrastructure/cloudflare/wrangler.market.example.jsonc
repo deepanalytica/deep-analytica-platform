@@ -1,0 +1,9 @@
+{
+  "name": "deep-living-market-staging",
+  "main": "market-worker.ts",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "vars": {"MARKET_ENABLED": "false"},
+  "triggers": {"crons": ["0 12 * * *"]},
+  "r2_buckets": [{"binding":"MARKET_EVIDENCE","bucket_name":"deep-living-market-evidence-staging"}]
+}
