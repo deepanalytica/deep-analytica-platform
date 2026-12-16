@@ -92,9 +92,12 @@ jobs:
             products/deep-living-os/supabase/migrations/20261008_hardening.sql \
             products/deep-living-os/supabase/migrations/20261008_fee_privacy.sql \
             products/deep-living-os/supabase/migrations/20261008_onboarding.sql \
-            products/deep-living-os/supabase/migrations/20261008_fees_draft.sql
+            products/deep-living-os/supabase/migrations/20261008_fees_draft.sql \
+            products/deep-living-os/supabase/migrations/20261216_broker_os.sql
           do
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
       - name: Tenant permissions and transactional gates
         run: psql -v ON_ERROR_STOP=1 -f products/deep-living-os/tests/sql/security.sql
+      - name: Broker OS gates and legal RLS
+        run: psql -v ON_ERROR_STOP=1 -f products/deep-living-os/tests/sql/broker_ops.sql
