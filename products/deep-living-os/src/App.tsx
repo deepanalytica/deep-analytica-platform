@@ -7,16 +7,18 @@ import {buildPrecheckReport,safeReportFilename} from './reports';
 import PublicSite from './PublicSite';
 import DecisionIntelligence from './DecisionIntelligence';
 import BusinessLocation from './BusinessLocation';
+import BrokerOperations from './BrokerOperations';
 import OperationPulse,{type OperationFlow} from './OperationPulse';
 import {addParticipant,addRow,advance,configured,db,loadWorkspace,provisionOrganization,sendMagicLink,taskDone,uploadDocument,type Workspace} from './backend';
 import './styles.css';
 
-type Tab='command'|'business'|'decision'|'intelligence'|'match'|'properties'|'deals'|'verify'|'track'|'network'|'finance'|'evidence';
+type Tab='brokerops'|'command'|'business'|'decision'|'intelligence'|'match'|'properties'|'deals'|'verify'|'track'|'network'|'finance'|'evidence';
 type FormKind='property'|'demand'|'deal'|'task'|'contact'|'exchange'|'fee'|'participant'|null;
 type Notice={kind:'ok'|'error';message:string};
 const MENU:{key:Tab;label:string;icon:LucideIcon;group:string}[]=[
  {key:'command',label:'Centro de mando',icon:LayoutDashboard,group:'OPERACIONES'},
  {key:'deals',label:'Operaciones',icon:GitBranch,group:'OPERACIONES'},
+ {key:'brokerops',label:'Expedientes y contratos',icon:FileCheck2,group:'OPERACIONES'},
  {key:'verify',label:'PreCheck',icon:ShieldCheck,group:'OPERACIONES'},
  {key:'track',label:'Mi Operación',icon:Activity,group:'OPERACIONES'},
  {key:'match',label:'Búsqueda y demandas',icon:Search,group:'COMERCIAL'},
@@ -255,6 +257,7 @@ export default function App(){
     {tab==='decision'&&!isParticipant&&<DecisionIntelligence properties={workspace.properties}/>}
 
     {tab==='business'&&!isParticipant&&<BusinessLocation/>}
+    {tab==='brokerops'&&!isParticipant&&<BrokerOperations workspace={workspace} isDemo={isDemo} userId={userId}/>}
 
     {tab==='intelligence'&&!isParticipant&&<>
      <SectionTitle eyebrow="INTELIGENCIA PARA DECIDIR" title="¿Esta ubicación me conviene?" subtitle="Compara alternativas con las características que conocemos. Los datos no disponibles se declaran, nunca se inventan."/>
